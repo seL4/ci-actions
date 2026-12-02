@@ -58,10 +58,24 @@ fi
 
 # Use a cache from the last run if available to avoid hitting GitHub rate limits
 # and accept/ignore 429 (Too Many Requests) errors.
+#
+# Keep only good links (2xx) from the cache of the last run before using it,
+# because errors are cached and will otherwise be reported again for the whole
+# cache age. There is a command line option for excluding status codes from the
+# cache but it does not work on DNS and network errors, which have no status
+# code, and they are the ones that tend to be intermittent.
+#
+# Cache lines have the form "url,status,timestamp".
+if [ -f .lycheecache ]; then
+  grep -E ',2[0-9]{2},[0-9]+$' .lycheecache > .lycheecache.tmp || true
+  mv .lycheecache.tmp .lycheecache
+fi
+
 (set -x; \
   cat "${FILES}" | tr '\n' '\000' | \
   xargs -0 lychee -n \
          --cache \
+         --max-cache-age 7d \
          --accept 429 \
          ${INPUT_TOKEN:+--github-token "${INPUT_TOKEN}"} \
          ${INPUT_EXCLUDE:+--exclude-path "${INPUT_EXCLUDE}"} \

@@ -1,0 +1,32 @@
+# Copyright 2026, Proofcraft Pty Ltd
+#
+# SPDX-License-Identifier: BSD-2-Clause
+
+name: 'Ignored Paths Only'
+description: |
+  Checks whether all files changed in a pull request match a list of path
+  patterns, e.g. to detect documentation-only changes.
+author: Gerwin Klein <gerwin.klein@proofcraft.systems>
+
+inputs:
+  paths:
+    description: |
+      One path pattern per line. Support `*` and `**`. Empty means no paths are ignored.
+    required: false
+  token:
+    description: GitHub token for reading the list of changed files
+    required: false
+    default: ${{ github.token }}
+  action_name:
+    description: 'internal -- do not use'
+    required: false
+    default: 'ignored-paths-only'
+
+outputs:
+  ignored_only:
+    description: |
+      `true` iff all changed files of the pull request match one of the patterns.
+
+runs:
+  using: 'node24'
+  main: '../js/index.js'

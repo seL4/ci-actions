@@ -34,7 +34,7 @@ jobs:
         with:
           path: .lycheecache
           key: cache-lychee-${{ github.run_id }}
-          restore-keys:
+          restore-keys: |
             cache-lychee-${{ github.run_id }}-
             cache-lychee-
       - name: Link check

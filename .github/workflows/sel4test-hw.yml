@@ -10,24 +10,53 @@ name: seL4Test-HW
 
 on:
   workflow_call:
+    inputs:
+      paths_ignore:
+        description: |
+          If only files on these paths have changed, skip the build and generate
+          a passing "HW Build Finished (required)" check.
+        required: false
+        default: |
+          manual/**
+          LICENSES/**
+          *.md
+        type: string
 
 # intended to run on
 #  pull_request_target:
 #    types: [opened, reopened, synchronize, labeled]
 # needs PR target for secrets access; guard by requiring label
+#
+# The check "HW Build Finished (required)" can be used as a required check for
+# merging. It passes when all hardware builds have succeeded or when only
+# ignored paths have changed.
 
 # downgrade permissions to read-only as you would have in a standard PR action
 permissions:
   contents: read
 
 jobs:
+  detect:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request_target' }}
+    outputs:
+      ignored_only: ${{ steps.paths.outputs.ignored_only }}
+    steps:
+    - id: paths
+      uses: seL4/ci-actions/ignored-paths-only@master
+      with:
+        paths: ${{ inputs.paths_ignore }}
+
   code:
     name: Freeze Code
     runs-on: ubuntu-latest
+    needs: detect
 # Since we cancel older runs of this workflow for the current PR, we want to
 # restart tests ("contains" clause), even if the event is for adding a different
 # label.
     if: ${{ github.event_name == 'pull_request_target' &&
+            needs.detect.outputs.ignored_only != 'true' &&
             (
               contains(github.event.pull_request.labels.*.name, 'hw-build') ||
               contains(github.event.pull_request.labels.*.name, 'hw-test') ||
@@ -47,6 +76,7 @@ jobs:
   build-matrix:
     name: HW Build Matrix
     runs-on: ubuntu-latest
+    needs: code
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
@@ -85,6 +115,34 @@ jobs:
       with:
         name: kernel.elf-sel4test-${{ matrix.march }}-${{ matrix.compiler }}${{ matrix.subgroup && format('-{0}', matrix.subgroup) }}
         path: '*-kernel.elf'
+
+  finished:
+    name: HW Build Finished
+    runs-on: ubuntu-latest
+    needs: [detect, code, hw-build]
+    # Make sure that cancelled jobs do not wrongly enable the check
+    if: ${{ !cancelled() &&
+            needs.hw-build.result != 'cancelled' &&
+            (needs.code.result == 'success' ||
+             needs.detect.outputs.ignored_only == 'true') }}
+    # The single-entry matrix exists so that the job name only appears when this job actually runs.
+    strategy:
+      matrix:
+        check: [required]
+    steps:
+    - name: Report
+      env:
+        IGNORED_ONLY: ${{ needs.detect.outputs.ignored_only }}
+        BUILD_RESULT: ${{ needs.hw-build.result }}
+      run: |
+        if [ "${IGNORED_ONLY}" = "true" ]; then
+          echo "No hardware build needed, only ignored paths changed."
+        elif [ "${BUILD_RESULT}" = "success" ]; then
+          echo "All hardware builds succeeded."
+        else
+          echo "::error::Hardware builds did not succeed (result: ${BUILD_RESULT})."
+          exit 1
+        fi
 
   the_matrix:
     name: Matrix

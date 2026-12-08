@@ -45,6 +45,7 @@ The following GitHub actions are available:
 - [CParser Run](cparser-run/): check seL4 PRs for C verification subset
 - [Git Diff Check](git-diff-check/): check for trailing whitespace and merge conflict markers
 - [Gitlint](gitlint/): run gitlint on pull requests
+- [Ignored Paths Only](ignored-paths-only/): return true if only ignored paths have changed
 - [Isabelle Mirror](isabelle-mirror/): mirrors the upstream Isabelle repository to git
 - [L4v Deploy](l4v-deploy/): deploys l4v default.xml manifest after successful proof runs
 - [License Check](license-check/): runs the FSFE reuse license tool
